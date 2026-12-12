@@ -130,6 +130,8 @@ class WeftKeyboardService :
 
     /** The text before the cursor when voice input started, for capitals (see VoiceText). */
     private var voiceBefore: CharSequence? = null
+    /** Words from the engine's own voice screen, typed once the field has the keyboard back. */
+    private var pendingVoiceText: String? = null
     /** The suggestion ranking in progress, cancelled when the text changes again. */
     private var suggestJob: Job? = null
     /** The swipe preview being decoded, cancelled by the next one. */
@@ -464,6 +466,11 @@ class WeftKeyboardService :
         state.toolsOpen = false
         state.pendingRemoval = null
         updateClipboardState()
+        // Words the engine's voice screen handed back while this field was out of focus.
+        pendingVoiceText?.let { text ->
+            pendingVoiceText = null
+            if (text.isNotEmpty()) currentInputConnection?.commitText(text, 1)
+        }
         state.voiceAvailable = voice.isAvailable
         state.enterAction = resolveEnterAction(info)
         state.page = when (info.inputType and InputType.TYPE_MASK_CLASS) {
@@ -533,7 +540,8 @@ class WeftKeyboardService :
     override fun onFinishInputView(finishingInput: Boolean) {
         KeyboardLog.note("keyboard put away")
         mainHandler.removeCallbacks(readField)
-        voice.stop()
+        // Not the engine's own voice screen: it hides the keyboard on purpose and keeps listening.
+        if (!voice.isOnEngineScreen) voice.stop()
         suggestJob?.cancel()
         currentInputConnection?.finishComposingText()
         lifecycleScope.launch(Dispatchers.IO) { learned.save() }
@@ -908,8 +916,13 @@ class WeftKeyboardService :
         }
 
         override fun onFinal(text: String) {
-            val ic = currentInputConnection ?: return
             val out = voiceText(text)
+            val ic = currentInputConnection
+            if (ic == null) {
+                // The engine's own voice screen had the focus; type the words when the field is back.
+                pendingVoiceText = out
+                return
+            }
             if (out.isEmpty()) ic.finishComposingText() else ic.commitText(out, 1)
         }
 
