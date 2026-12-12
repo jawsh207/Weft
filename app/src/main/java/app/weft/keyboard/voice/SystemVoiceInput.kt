@@ -14,6 +14,13 @@ import android.speech.SpeechRecognizer
  * settings. Nothing is bundled: audio goes only to that engine.
  *
  * Must be used from the main thread.
+ *
+ * A keyboard is an InputMethodService, so Android never counts it as "in use".
+ * Its while-in-use microphone permission (RECORD_AUDIO) is therefore not
+ * available, and the engine refuses with ErrorInsufficientPermissions even
+ * when Weft holds the grant. Then Weft opens the engine's own voice screen
+ * ([VoiceInputActivity]) and the engine records as itself. Live words are lost
+ * on that route, since the text comes back once, at the end.
  */
 class SystemVoiceInput(
     private val context: Context,
@@ -33,6 +40,13 @@ class SystemVoiceInput(
 
     private var recognizer: SpeechRecognizer? = null
 
+    /** The engine's own voice screen is open instead, and will hand back the words. */
+    private var dialogOpen = false
+
+    /** Favours the engine needs again when the voice screen is opened instead. */
+    private var preferOffline = false
+    private var search = false
+
     /** False on devices with no speech engine installed (common on de-Googled ROMs). */
     val isAvailable: Boolean
         get() = SpeechRecognizer.isRecognitionAvailable(context)
@@ -42,7 +56,14 @@ class SystemVoiceInput(
             PackageManager.PERMISSION_GRANTED
 
     val isListening: Boolean
-        get() = recognizer != null
+        get() = recognizer != null || dialogOpen
+
+    /**
+     * The engine's own voice screen is open. The keyboard hides while it shows, which is
+     * not the end of the dictation: the words come back when the screen closes.
+     */
+    val isOnEngineScreen: Boolean
+        get() = dialogOpen
 
     /**
      * @param preferOffline ask the user's chosen engine to recognize on the phone
@@ -58,6 +79,8 @@ class SystemVoiceInput(
      */
     fun start(preferOffline: Boolean = false, search: Boolean = false) {
         stop()
+        this.preferOffline = preferOffline
+        this.search = search
         // A keyboard is only a bound service, so Android refuses it the "while in use"
         // RECORD_AUDIO the engine needs. This keeps the app in the foreground for as long
         // as the engine records on its behalf.
@@ -89,10 +112,50 @@ class SystemVoiceInput(
     fun stop() {
         // Before the early return: the service must end even when nothing was listening.
         VoiceMicService.stop(context)
+        dialogOpen = false
+        VoiceHandoff.cancel()
         val r = recognizer ?: return
         recognizer = null
         r.cancel()
         r.destroy()
+        listener.onListeningChanged(false)
+    }
+
+    // --- The engine's own voice screen -------------------------------------------------
+
+    /**
+     * Android refused the microphone to this keyboard (the engine records on the
+     * keyboard's behalf, and a keyboard is never "in use"). Opens the engine's own
+     * voice screen instead, where the engine records with its own permission.
+     *
+     * @return true when the screen opened, so the refusal is not reported.
+     */
+    private fun openEngineDialog(): Boolean {
+        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
+        dialogOpen = true
+        VoiceHandoff.connect(this)
+        val opened = VoiceInputActivity.launch(context, preferOffline = preferOffline, search = search)
+        if (!opened) {
+            dialogOpen = false
+            VoiceHandoff.cancel()
+        }
+        return opened
+    }
+
+    /** The engine's voice screen found words; called on the main thread. */
+    internal fun onDialogText(text: String) {
+        if (!dialogOpen) return
+        dialogOpen = false
+        listener.onFinal(text)
+        listener.onListeningChanged(false)
+    }
+
+    /** The engine's voice screen closed without words; called on the main thread. */
+    internal fun onDialogClosed() {
+        if (!dialogOpen) return
+        dialogOpen = false
         listener.onListeningChanged(false)
     }
 
@@ -107,6 +170,7 @@ class SystemVoiceInput(
         }
 
         override fun onError(error: Int) {
+            if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && openEngineDialog()) return
             listener.onError(error)
             stop()
         }

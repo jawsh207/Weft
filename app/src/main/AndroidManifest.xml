@@ -49,6 +49,15 @@
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <!-- The speech engine's own voice screen, opened for the keyboard. An
+             InputMethodService is never "in use", so the engine cannot record
+             for it; on that screen the engine records as itself. -->
+        <activity
+            android:name=".voice.VoiceInputActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".voice.VoiceMicService"
             android:exported="false"
