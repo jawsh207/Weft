@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -108,14 +109,26 @@ class VoiceInputActivity : ComponentActivity() {
 
     /** The package of the speech engine chosen in the phone's settings, if it is known. */
     private fun defaultEnginePackage(): String? {
-        val setting = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.VOICE_RECOGNITION_SERVICE,
-        ) ?: return null
-        return ComponentName.unflattenFromString(setting)?.packageName
+        // Android keeps this setting out of the public API, so read it by name and ignore a
+        // refusal. A phone with one engine needs no setting: that engine is the one.
+        val setting = runCatching {
+            Settings.Secure.getString(contentResolver, ENGINE_SETTING)
+        }.getOrNull()
+        ComponentName.unflattenFromString(setting ?: "")?.packageName?.let { return it }
+        return onlyRecognitionService()
     }
 
+    /** The package of the only app that offers speech recognition, or null if none or several. */
+    private fun onlyRecognitionService(): String? = runCatching {
+        packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
+            .mapNotNull { it.serviceInfo?.packageName }
+            .distinct()
+            .singleOrNull()
+    }.getOrNull()
+
     companion object {
+        /** Where Android keeps the chosen engine's component name (not in the public API). */
+        private const val ENGINE_SETTING = "voice_recognition_service"
         private const val EXTRA_PREFER_OFFLINE = "app.weft.keyboard.extra.PREFER_OFFLINE"
         private const val EXTRA_SEARCH = "app.weft.keyboard.extra.SEARCH"
 
