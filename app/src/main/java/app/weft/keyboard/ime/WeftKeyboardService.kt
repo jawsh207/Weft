@@ -64,6 +64,7 @@ import app.weft.keyboard.theme.SystemTheme
 import app.weft.keyboard.ui.EmojiActions
 import app.weft.keyboard.ui.KeyboardScreen
 import app.weft.keyboard.ui.ToolActions
+import app.weft.keyboard.voice.MicPermissionActivity
 import app.weft.keyboard.voice.SystemVoiceInput
 import app.weft.keyboard.voice.VoiceText
 import kotlinx.coroutines.Dispatchers
@@ -872,11 +873,7 @@ class WeftKeyboardService :
         state.message = null
         when {
             voice.isListening -> voice.finish()
-            !voice.hasPermission -> startActivity(
-                Intent(this, SettingsActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(SettingsActivity.EXTRA_REQUEST_MIC, true),
-            )
+            !voice.hasPermission -> MicPermissionActivity.launch(this)
             else -> {
                 typing.onInputStarted()
                 val before = currentInputConnection?.getTextBeforeCursor(1, 0)
@@ -931,6 +928,7 @@ class WeftKeyboardService :
             state.message = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> getString(R.string.voice_no_match)
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> getString(R.string.voice_error_permission)
                 SpeechRecognizer.ERROR_CLIENT -> null // we cancelled it ourselves
                 else -> getString(R.string.voice_error, error)
             }
