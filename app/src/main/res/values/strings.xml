@@ -28,6 +28,9 @@
     <string name="voice_listening">Listening…</string>
     <string name="voice_no_match">Didn\'t catch that</string>
     <string name="voice_error">Voice input error (%1$d)</string>
+    <string name="voice_error_permission">Microphone access blocked — check Weft &amp; voice engine permissions</string>
+    <string name="voice_service_channel">Voice typing</string>
+    <string name="voice_service_notification">Listening for voice typing</string>
     <string name="emoji_none">No emoji available on this device</string>
     <string name="emoji_recent">Recently used</string>
     <string name="emoji_search">Search emoji</string>
