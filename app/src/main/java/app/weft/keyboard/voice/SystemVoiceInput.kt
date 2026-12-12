@@ -3,7 +3,7 @@ package app.weft.keyboard.voice
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import androidx.core.content.PermissionChecker
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -38,8 +38,8 @@ class SystemVoiceInput(
         get() = SpeechRecognizer.isRecognitionAvailable(context)
 
     val hasPermission: Boolean
-        get() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
+        get() = PermissionChecker.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PermissionChecker.PERMISSION_GRANTED
 
     val isListening: Boolean
         get() = recognizer != null
@@ -72,6 +72,7 @@ class SystemVoiceInput(
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
 
+        VoiceMicService.start(context)
         listener.onListeningChanged(true)
         r.startListening(intent)
     }
@@ -83,8 +84,10 @@ class SystemVoiceInput(
 
     /** Stops at once and discards anything not yet delivered (the keyboard was put away). */
     fun stop() {
-        val r = recognizer ?: return
+        val r = recognizer
         recognizer = null
+        VoiceMicService.stop(context)
+        if (r == null) return
         r.cancel()
         r.destroy()
         listener.onListeningChanged(false)
