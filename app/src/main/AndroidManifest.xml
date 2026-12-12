@@ -4,6 +4,8 @@
     <!-- Voice input goes through the system's speech engine, but the mic
          permission is still checked against this app. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <!-- Android 11+ package visibility: lets us see the system's
@@ -37,6 +39,19 @@
             android:exported="false"
             android:label="@string/learned_title"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".voice.MicPermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".voice.VoiceMicService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <service
             android:name=".ime.WeftKeyboardService"
