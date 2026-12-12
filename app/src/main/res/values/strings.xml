@@ -28,6 +28,7 @@
     <string name="voice_listening">Listening…</string>
     <string name="voice_no_match">Didn\'t catch that</string>
     <string name="voice_error">Voice input error (%1$d)</string>
+    <string name="voice_error_permission">Allow the microphone for Weft, then try again</string>
     <string name="emoji_none">No emoji available on this device</string>
     <string name="emoji_recent">Recently used</string>
     <string name="emoji_search">Search emoji</string>

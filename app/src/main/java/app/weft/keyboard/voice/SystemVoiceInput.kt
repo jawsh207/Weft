@@ -58,6 +58,10 @@ class SystemVoiceInput(
      */
     fun start(preferOffline: Boolean = false, search: Boolean = false) {
         stop()
+        // A keyboard is only a bound service, so Android refuses it the "while in use"
+        // RECORD_AUDIO the engine needs. This keeps the app in the foreground for as long
+        // as the engine records on its behalf.
+        VoiceMicService.start(context)
         val r = SpeechRecognizer.createSpeechRecognizer(context)
         r.setRecognitionListener(callbacks)
         recognizer = r
@@ -83,6 +87,8 @@ class SystemVoiceInput(
 
     /** Stops at once and discards anything not yet delivered (the keyboard was put away). */
     fun stop() {
+        // Before the early return: the service must end even when nothing was listening.
+        VoiceMicService.stop(context)
         val r = recognizer ?: return
         recognizer = null
         r.cancel()
