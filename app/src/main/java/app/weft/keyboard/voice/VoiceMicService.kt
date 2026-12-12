@@ -28,7 +28,7 @@ class VoiceMicService : Service() {
         ensureChannel()
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(getString(R.string.voice_service_notification))
+            .setContentTitle(getString(R.string.voice_listening))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
@@ -55,7 +55,7 @@ class VoiceMicService : Service() {
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            getString(R.string.voice_service_channel),
+            getString(R.string.voice_input),
             NotificationManager.IMPORTANCE_MIN,
         ).apply {
             setShowBadge(false)

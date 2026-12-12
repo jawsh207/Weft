@@ -6,6 +6,12 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Held only while voice typing runs: it keeps the keyboard's UID in the
+         foreground so Android allows "while in use" RECORD_AUDIO for the
+         speech engine recording on the keyboard's behalf. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+
     <!-- Android 11+ package visibility: lets us see the system's
          RecognitionService (whichever engine the user has selected). -->
     <queries>
@@ -37,6 +43,16 @@
             android:exported="false"
             android:label="@string/learned_title"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".voice.MicPermissionActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".voice.VoiceMicService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <service
             android:name=".ime.WeftKeyboardService"
