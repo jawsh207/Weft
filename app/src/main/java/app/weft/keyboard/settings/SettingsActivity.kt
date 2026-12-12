@@ -88,6 +88,8 @@ import app.weft.keyboard.ui.KeySounds
 import app.weft.keyboard.ui.SoundLevel
 import app.weft.keyboard.ui.KeyHeight
 import androidx.compose.ui.semantics.Role
+import android.net.Uri
+import androidx.core.content.PermissionChecker
 import androidx.core.content.edit
 import app.weft.keyboard.ime.DictionaryLoader
 import org.json.JSONObject
@@ -227,7 +229,20 @@ private fun SetupScreen(requestMicOnLaunch: Boolean, onOpen: (SettingsPage) -> U
                 done = micGranted,
                 actionEnabled = engineAvailable,
                 actionLabel = stringResource(R.string.setup_mic_action),
-                onAction = { micLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                onAction = {
+                    if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null),
+                            ),
+                        )
+                    } else {
+                        micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                },
             )
 
             SettingsMenu(onOpen)
@@ -725,7 +740,8 @@ private fun DictionaryInfo() {
  * does the listening).
  */
 private fun Context.hasMic(): Boolean =
-    checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    PermissionChecker.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+        PermissionChecker.PERMISSION_GRANTED
 
 /** True if Weft is the keyboard currently selected in system settings. */
 private fun isWeftCurrent(context: Context): Boolean =
