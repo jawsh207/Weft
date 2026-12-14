@@ -113,7 +113,10 @@ benchmarked on any computer.
 
 - **`voice/`** uses the phone's own speech engine (whichever the user chose in
   system settings), tidies the result, and knows how to open the system page
-  where that engine is chosen.
+  where that engine is chosen. If Android refuses the engine the microphone on
+  the keyboard's behalf, Weft opens the engine's own voice screen instead
+  (`VoiceInputActivity.kt`); the words it hands back wait in
+  `PendingDictation.kt` until the field they were spoken for has focus again.
 - **`emoji/`** loads the emoji list, searches it, and remembers recents and
   skin tones. Emoji are drawn with the phone's own font, never bundled.
 - **`theme/SystemTheme.kt`** takes colors from the phone's wallpaper (Material

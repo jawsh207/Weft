@@ -34,6 +34,11 @@ class SystemVoiceInput(
         fun onPartial(text: String)
         /** The finished text for what was said. */
         fun onFinal(text: String)
+        /**
+         * The finished text from the engine's own voice screen. It arrives while another
+         * window has the focus, so it is kept for the field rather than typed at once.
+         */
+        fun onScreenFinal(text: String)
         /** The engine gave up; [error] is one of SpeechRecognizer's ERROR_ codes. */
         fun onError(error: Int)
     }
@@ -148,7 +153,7 @@ class SystemVoiceInput(
     internal fun onDialogText(text: String) {
         if (!dialogOpen) return
         dialogOpen = false
-        listener.onFinal(text)
+        listener.onScreenFinal(text)
         listener.onListeningChanged(false)
     }
 
