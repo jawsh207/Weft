@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import app.weft.keyboard.ime.KeyboardLog
 
 /**
  * Voice typing through whatever speech engine the user selected in system
@@ -142,6 +143,7 @@ class SystemVoiceInput(
         dialogOpen = true
         VoiceHandoff.connect(this)
         val opened = VoiceInputActivity.launch(context, preferOffline = preferOffline, search = search)
+        KeyboardLog.note(if (opened) "mic refused to the engine: voice screen opened" else "mic refused to the engine: voice screen couldn't open")
         if (!opened) {
             dialogOpen = false
             VoiceHandoff.cancel()
@@ -151,7 +153,10 @@ class SystemVoiceInput(
 
     /** The engine's voice screen found words; called on the main thread. */
     internal fun onDialogText(text: String) {
-        if (!dialogOpen) return
+        if (!dialogOpen) {
+            KeyboardLog.note("voice screen words ignored: dictation was already stopped")
+            return
+        }
         dialogOpen = false
         listener.onScreenFinal(text)
         listener.onListeningChanged(false)
@@ -159,6 +164,7 @@ class SystemVoiceInput(
 
     /** The engine's voice screen closed without words; called on the main thread. */
     internal fun onDialogClosed() {
+        KeyboardLog.note("voice screen closed without words")
         if (!dialogOpen) return
         dialogOpen = false
         listener.onListeningChanged(false)

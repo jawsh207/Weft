@@ -136,6 +136,8 @@ class WeftKeyboardService :
     /** The app and field id that dictation started in, so the words above go back to it. */
     private var voicePackage: String? = null
     private var voiceFieldId = 0
+    /** Between onStartInput and onFinishInput: the keyboard has a live field to type into. */
+    private var inputStarted = false
     /** The suggestion ranking in progress, cancelled when the text changes again. */
     private var suggestJob: Job? = null
     /** The swipe preview being decoded, cancelled by the next one. */
@@ -369,14 +371,10 @@ class WeftKeyboardService :
     /** A text field got focus (the keyboard may or may not be shown for it). */
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        inputStarted = true
         // Words from the engine's voice screen go in once their own field is back; typing them
         // earlier would send them to the voice screen's window, which has nothing to type into.
-        if (pendingVoice.isWaiting && attribute != null) {
-            val isTextField = (attribute.inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_NULL
-            pendingVoice.takeFor(attribute.packageName, attribute.fieldId, isTextField)?.let { text ->
-                currentInputConnection?.commitText(text, 1)
-            }
-        }
+        if (pendingVoice.isWaiting && attribute != null) deliverPendingVoice(attribute)
         KeyboardLog.note(
             "field focused in ${attribute?.packageName}: type 0x%x, options 0x%x%s".format(
                 attribute?.inputType ?: 0, attribute?.imeOptions ?: 0, if (restarting) ", same field again" else "",
@@ -384,7 +382,42 @@ class WeftKeyboardService :
         )
     }
 
+    /**
+     * Types the voice screen's waiting words if [field] is the one dictation started in. A
+     * window with nothing to type into leaves them waiting; a different field drops them.
+     * The log says which happened, never what the words were.
+     */
+    private fun deliverPendingVoice(field: EditorInfo) {
+        val isTextField = (field.inputType and InputType.TYPE_MASK_CLASS) != InputType.TYPE_NULL
+        val text = pendingVoice.takeFor(field.packageName, field.fieldId, isTextField)
+        when {
+            text != null -> {
+                val ic = currentInputConnection
+                ic?.commitText(text, 1)
+                KeyboardLog.note(if (ic != null) "voice screen words typed" else "voice screen words lost: no connection")
+            }
+            !pendingVoice.isWaiting -> KeyboardLog.note("voice screen words dropped: a different field has focus")
+            else -> KeyboardLog.note("voice screen words waiting: ${field.packageName} has no text field")
+        }
+    }
+
+    /**
+     * Looks again for the voice screen's waiting words a few times after they arrive. When the
+     * field never lost its connection to the keyboard, Android only reports that its window is
+     * focused again and sends no new onStartInput, so this is the only chance to type them.
+     */
+    private val retryPendingVoice = object : Runnable {
+        var triesLeft = 0
+        override fun run() {
+            if (!pendingVoice.isWaiting) return
+            val field = currentInputEditorInfo
+            if (inputStarted && field != null) deliverPendingVoice(field)
+            if (pendingVoice.isWaiting && --triesLeft > 0) mainHandler.postDelayed(this, VOICE_RETRY_MS)
+        }
+    }
+
     override fun onFinishInput() {
+        inputStarted = false
         KeyboardLog.note("field left")
         super.onFinishInput()
     }
@@ -591,6 +624,7 @@ class WeftKeyboardService :
         mainHandler.removeCallbacks(readField)
         voice.stop()
         pendingVoice.clear()
+        mainHandler.removeCallbacks(retryPendingVoice)
         clipboard.removePrimaryClipChangedListener(clipListener)
         Prefs.of(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
         // super.onDestroy() finishes the input view, which calls onFinishInputView,
@@ -935,6 +969,12 @@ class WeftKeyboardService :
             // Another window has the focus right now (the voice screen, or Weft's step that
             // opened it), so the words wait for the field dictation started in.
             pendingVoice.hold(voiceText(text), voicePackage, voiceFieldId)
+            KeyboardLog.note("voice screen returned words")
+            // Weft's own step is still on screen at this moment, so wait for it to close
+            // before looking for the field (see retryPendingVoice).
+            mainHandler.removeCallbacks(retryPendingVoice)
+            retryPendingVoice.triesLeft = VOICE_RETRIES
+            mainHandler.postDelayed(retryPendingVoice, VOICE_RETRY_MS)
         }
 
         /**
@@ -966,6 +1006,9 @@ class WeftKeyboardService :
         const val SLOW_REPLY_MS = 150L
         const val GRAPHEME_LOOKBACK = 64
         const val VOICE_CONTEXT = 64
+        /** How often, and how many times, to look for the field the voice screen's words are for. */
+        const val VOICE_RETRY_MS = 400L
+        const val VOICE_RETRIES = 5
         const val EMOJI_ASSET = "emoji/emoji.txt"
         const val EMOJI_RECENTS = "emoji_recents"
         const val EMOJI_TONES = "emoji_tones"
