@@ -374,7 +374,10 @@ class WeftKeyboardService :
         inputStarted = true
         // Words from the engine's voice screen go in once their own field is back; typing them
         // earlier would send them to the voice screen's window, which has nothing to type into.
-        if (pendingVoice.isWaiting && attribute != null) deliverPendingVoice(attribute)
+        // Not typed here: an app often resets its field a few milliseconds after it gets the
+        // focus back, and words typed before that are thrown away with the old connection.
+        // Wait until the field has been settled for a moment (each reset starts the wait again).
+        if (pendingVoice.isWaiting) schedulePendingVoice()
         KeyboardLog.note(
             "field focused in ${attribute?.packageName}: type 0x%x, options 0x%x%s".format(
                 attribute?.inputType ?: 0, attribute?.imeOptions ?: 0, if (restarting) ", same field again" else "",
@@ -395,6 +398,14 @@ class WeftKeyboardService :
                 val ic = currentInputConnection
                 ic?.commitText(text, 1)
                 KeyboardLog.note(if (ic != null) "voice screen words typed" else "voice screen words lost: no connection")
+                if (ic != null) {
+                    checkVoiceTyped.text = text
+                    checkVoiceTyped.packageName = field.packageName
+                    checkVoiceTyped.fieldId = field.fieldId
+                    checkVoiceTyped.retyped = false
+                    mainHandler.removeCallbacks(checkVoiceTyped)
+                    mainHandler.postDelayed(checkVoiceTyped, VOICE_SETTLE_MS)
+                }
             }
             !pendingVoice.isWaiting -> KeyboardLog.note("voice screen words dropped: a different field has focus")
             else -> KeyboardLog.note("voice screen words waiting: ${field.packageName} has no text field")
@@ -413,6 +424,42 @@ class WeftKeyboardService :
             val field = currentInputEditorInfo
             if (inputStarted && field != null) deliverPendingVoice(field)
             if (pendingVoice.isWaiting && --triesLeft > 0) mainHandler.postDelayed(this, VOICE_RETRY_MS)
+        }
+    }
+
+    /** Looks for the field [VOICE_SETTLE_MS] from now, after the last focus change. */
+    private fun schedulePendingVoice() {
+        mainHandler.removeCallbacks(retryPendingVoice)
+        retryPendingVoice.triesLeft = VOICE_RETRIES
+        mainHandler.postDelayed(retryPendingVoice, VOICE_SETTLE_MS)
+    }
+
+    /**
+     * Checks that the voice screen's words are really in the field a moment after typing them,
+     * and types them once more if the app threw them away (it reset the field just after).
+     * Only the field's own text is compared; nothing about it is logged.
+     */
+    private val checkVoiceTyped = object : Runnable {
+        var text = ""
+        var packageName: String? = null
+        var fieldId = 0
+        var retyped = false
+        override fun run() {
+            val field = currentInputEditorInfo
+            val ic = currentInputConnection
+            if (!inputStarted || field == null || ic == null) return
+            if (field.packageName != packageName || field.fieldId != fieldId) return
+            val before = ic.getTextBeforeCursor(text.length + VOICE_CONTEXT, 0) ?: return
+            if (before.contains(text.trim())) {
+                KeyboardLog.note("voice screen words confirmed in the field")
+            } else if (!retyped) {
+                retyped = true
+                ic.commitText(text, 1)
+                KeyboardLog.note("voice screen words missing from the field: typed again")
+                mainHandler.postDelayed(this, VOICE_SETTLE_MS)
+            } else {
+                KeyboardLog.note("voice screen words still missing after typing again")
+            }
         }
     }
 
@@ -625,6 +672,7 @@ class WeftKeyboardService :
         voice.stop()
         pendingVoice.clear()
         mainHandler.removeCallbacks(retryPendingVoice)
+        mainHandler.removeCallbacks(checkVoiceTyped)
         clipboard.removePrimaryClipChangedListener(clipListener)
         Prefs.of(this).unregisterOnSharedPreferenceChangeListener(prefsListener)
         // super.onDestroy() finishes the input view, which calls onFinishInputView,
@@ -972,9 +1020,7 @@ class WeftKeyboardService :
             KeyboardLog.note("voice screen returned words")
             // Weft's own step is still on screen at this moment, so wait for it to close
             // before looking for the field (see retryPendingVoice).
-            mainHandler.removeCallbacks(retryPendingVoice)
-            retryPendingVoice.triesLeft = VOICE_RETRIES
-            mainHandler.postDelayed(retryPendingVoice, VOICE_RETRY_MS)
+            schedulePendingVoice()
         }
 
         /**
@@ -1009,6 +1055,8 @@ class WeftKeyboardService :
         /** How often, and how many times, to look for the field the voice screen's words are for. */
         const val VOICE_RETRY_MS = 400L
         const val VOICE_RETRIES = 5
+        /** How long a field must go without being reset before the voice screen's words go in. */
+        const val VOICE_SETTLE_MS = 300L
         const val EMOJI_ASSET = "emoji/emoji.txt"
         const val EMOJI_RECENTS = "emoji_recents"
         const val EMOJI_TONES = "emoji_tones"
