@@ -13,28 +13,65 @@ mkdir -p "$OUT"
 DUMP=/sdcard/ui.xml
 N=0
 
-# Prints the centre of the first on-screen element whose text or description is exactly $1 (or,
-# with "containing TEXT", whose text contains TEXT), as "x y".
+# Prints the centre of an on-screen element as "x y". Ways to name it:
+#   find_node TEXT                    text or description is exactly TEXT (the first one)
+#   find_node containing TEXT         text contains TEXT
+#   find_node last TEXT               the last element that is exactly TEXT
+#   find_node below ANCHOR TEXT       the first TEXT lower on screen than ANCHOR
+# A screen that is still animating can make the dump fail, so it tries three times.
 find_node() {
-  adb shell uiautomator dump "$DUMP" > /dev/null 2>&1 || return 1
-  adb exec-out cat "$DUMP" > "$OUT/ui.xml" 2> /dev/null || return 1
-  python3 - "$OUT/ui.xml" "$@" <<'PY'
+  local try
+  for try in 1 2 3; do
+    if adb shell uiautomator dump "$DUMP" > /dev/null 2>&1 && adb exec-out cat "$DUMP" > "$OUT/ui.xml" 2> /dev/null; then
+      python3 - "$OUT/ui.xml" "$@" <<'PY' && return 0
 import re, sys, xml.etree.ElementTree as ET
-path, mode = sys.argv[1], sys.argv[2]
+args = sys.argv[2:]
+mode = args[0] if args[0] in ("containing", "last", "below") and len(args) > 1 else "exact"
+if mode != "exact":
+    args = args[1:]
 try:
-    nodes = list(ET.parse(path).iter("node"))
+    nodes = list(ET.parse(sys.argv[1]).iter("node"))
 except ET.ParseError:
     sys.exit(1)
-for n in nodes:
+def box(n):
     m = re.findall(r"\d+", n.get("bounds", ""))
-    if len(m) != 4:
+    return tuple(map(int, m)) if len(m) == 4 else None
+def named(n, t):
+    return t in (n.get("text"), n.get("content-desc"))
+hits = []
+floor = -1
+if mode == "below":
+    anchor = next((box(n) for n in nodes if named(n, args[0]) and box(n)), None)
+    if anchor is None:
+        sys.exit(1)
+    floor, args = anchor[3], args[1:]
+for n in nodes:
+    b = box(n)
+    if not b or b[1] < floor:
         continue
-    x1, y1, x2, y2 = map(int, m)
-    hit = (sys.argv[3] in (n.get("text") or "")) if mode == "containing" else mode in (n.get("text"), n.get("content-desc"))
-    if hit:
-        print((x1 + x2) // 2, (y1 + y2) // 2); sys.exit(0)
-sys.exit(1)
+    if (args[0] in (n.get("text") or "")) if mode == "containing" else named(n, args[0]):
+        hits.append(b)
+if not hits:
+    sys.exit(1)
+x1, y1, x2, y2 = hits[-1] if mode == "last" else hits[0]
+print((x1 + x2) // 2, (y1 + y2) // 2)
 PY
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+# Scrolls down until find_node's arguments are on screen (up to eight swipes).
+scroll_to() {
+  local i
+  for i in 1 2 3 4 5 6 7 8; do
+    find_node "$@" > /dev/null && return 0
+    adb shell input swipe 540 1700 540 900 400
+    sleep 1
+  done
+  echo "::warning title=Screenshots::Couldn't find \"$*\" after scrolling."
+  return 1
 }
 
 # Taps what find_node finds; says so either way.
@@ -116,26 +153,26 @@ if open_field; then
   shot suggestions
   adb shell input keyevent KEYCODE_MOVE_END
   for i in $(seq 1 20); do adb shell input keyevent KEYCODE_DEL; done
-  adb shell input text "Pizza%stonight%s"
-  sleep 1
-  adb shell input keyevent KEYCODE_DEL
+  adb shell input text "Want%sto%sget%spizza"
   sleep 3
   shot emoji-suggestion
-  # Long-press "e" (third key of the top row) for its accented letters.
-  adb shell input swipe "$(key_x 0.25)" "$(row_y 0)" "$(key_x 0.25)" "$(row_y 0)" 1200 &
-  sleep 0.9
-  shot alternates
-  wait
-  sleep 1
-  # The emoji key: the bottom row is ?123 (1.5), comma, emoji, space (4), period, enter (1.5).
+  # The bottom row is ?123 (1.5), comma, emoji, space (4), period, enter (1.5); on the emoji and
+  # symbol pages the first key goes back to the letters.
   adb shell input tap "$(key_x 0.30)" "$(row_y 3)"
   sleep 3
   shot emoji
-  adb shell input tap "$(key_x 0.30)" "$(row_y 3)"
+  adb shell input tap "$(key_x 0.075)" "$(row_y 3)"
   sleep 2
   adb shell input tap "$(key_x 0.075)" "$(row_y 3)"
   sleep 2
   shot symbols
+  adb shell input tap "$(key_x 0.075)" "$(row_y 3)"
+  sleep 2
+  # Long-press "e" (third key of the top row) for its accented letters.
+  adb shell input swipe "$(key_x 0.25)" "$(row_y 0)" "$(key_x 0.25)" "$(row_y 0)" 1500 &
+  sleep 1
+  shot alternates
+  wait
 fi
 
 adb shell am force-stop "$PKG"
@@ -144,12 +181,6 @@ sleep 4
 if tap Typing; then
   sleep 3
   shot settings-typing
-  adb shell input keyevent KEYCODE_BACK
-  sleep 2
-fi
-if tap "Keys and feel"; then
-  sleep 3
-  shot settings-keys
 fi
 
 adb shell cmd uimode night yes
