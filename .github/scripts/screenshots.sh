@@ -3,9 +3,9 @@
 #   bash .github/scripts/screenshots.sh path/to/app.apk
 # Turns Weft on as the keyboard (and the emulator's own keyboard off), types into the "Try it
 # out" field in its settings, and saves the keyboard (suggestions, emoji, symbols, long-press
-# alternates) and the settings screens as PNGs in $RUNNER_TEMP/shots. The keyboard window isn't in the accessibility dump, so its keys
-# are tapped by position, worked out from the key sizes in layout/KeyboardSize.kt and
-# ui/KeyFeel.kt. Steps that don't work are skipped with a warning.
+# alternates) and the settings screens as PNGs in $RUNNER_TEMP/shots. The keyboard window isn't
+# in the accessibility dump, so its keys are tapped by position, worked out from the key sizes in
+# layout/KeyboardSize.kt and ui/KeyFeel.kt. Steps that don't work are skipped with a warning.
 set -u
 APK=$1
 OUT=${RUNNER_TEMP:-/tmp}/shots
@@ -126,6 +126,9 @@ use_weft() {
   adb shell ime set "$IME" > /dev/null
 }
 use_weft
+sleep 3
+echo "Keyboard after selecting Weft: $(adb shell settings get secure default_input_method)"
+adb shell dumpsys input_method | grep -E "mCurMethodId|mCurId|mMethodMap|InputMethodInfo\{" | head
 
 # Screen size in pixels and density, for finding keys by position.
 read -r W H < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /' | tr -d '\r')
@@ -160,7 +163,9 @@ if open_field; then
     echo "::error title=Screenshots::Weft isn't the keyboard on screen."
     adb shell dumpsys input_method | grep -E "mCurMethodId|mCurId|mEnabled" | head
     adb logcat -d -b crash | tail -60
-    adb logcat -d | grep -i -E "weft|InputMethod" | tail -60
+    adb shell settings get secure default_input_method
+    adb shell settings get secure enabled_input_methods
+    adb logcat -d | grep -i -E "weft|InputMethodManager|InputMethodUtils|ImeTracker|AndroidRuntime" | grep -v AccessibilityNodeInfoDumper | tail -120
     exit 1
   fi
   shot keyboard
