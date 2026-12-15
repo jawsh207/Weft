@@ -199,7 +199,10 @@ app/src/main/java/app/weft/keyboard/
 
 Weft is set up for [Zapstore](https://zapstore.dev), the Nostr app store. `zapstore.yaml` is
 the listing: where releases come from (each GitHub release's signed `Weft-vX.Y.Z.apk` and its notes)
-and the text the store shows.
+and the text the store shows. The listing's icon is
+`fastlane/metadata/android/en-US/images/icon.png`, the launcher icon in a fixed blue, because the
+real one takes its colours from the phone's wallpaper. If the launcher icon changes, change this
+picture too.
 
 Releases reach Zapstore through **Actions › Zapstore publish**, run from a phone after each
 release. It needs a signer app that holds your Nostr key, such as Amber or nsec.app:
