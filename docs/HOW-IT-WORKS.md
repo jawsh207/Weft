@@ -145,6 +145,9 @@ Releases reach Zapstore, the Nostr app store, through the **Zapstore publish**
 workflow, run by hand (`.github/zapstore/` holds the one file it adds to
 Zapstore's publishing tool); `zapstore.yaml` is the store listing. See the
 README's Zapstore section.
+The store pictures are taken by the **Screenshots** workflow, which runs
+`.github/scripts/screenshots.sh` on an emulator, and kept in
+`fastlane/metadata/android/en-US/images/`.
 
 ## How we know it works
 
