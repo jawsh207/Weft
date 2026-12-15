@@ -13,6 +13,16 @@ A free and open-source Android keyboard built with Jetpack Compose and
 
 Requires **Android 16 (API 36) or newer**.
 
+## Screenshots
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="200" alt="Suggestions while typing"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="200" alt="An emoji suggestion for pizza"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="200" alt="Emoji picker">
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="200" alt="Long-press for accented letters"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="200" alt="Symbols"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.png" width="200" alt="Next-word predictions in dark theme">
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.png" width="200" alt="Typing settings">
+
+Taken on an emulator by the Screenshots workflow (`.github/workflows/screenshots.yml`).
+
 ## Status
 
 Released and working:
