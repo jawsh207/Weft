@@ -146,7 +146,16 @@ open_field() {
 adb shell am start -W -n "$PKG/.settings.SettingsActivity" > /dev/null
 sleep 5
 
+# Android quietly falls back to its own keyboard if Weft can't start, so check that the keyboard
+# on screen is Weft's before taking any pictures of it; if not, show why and stop.
 if open_field; then
+  if ! adb shell dumpsys input_method | grep -E "mCurMethodId|mCurId" | grep -q "$PKG"; then
+    echo "::error title=Screenshots::Weft isn't the keyboard on screen."
+    adb shell dumpsys input_method | grep -E "mCurMethodId|mCurId|mEnabled" | head
+    adb logcat -d -b crash | tail -60
+    adb logcat -d | grep -i -E "weft|InputMethod" | tail -60
+    exit 1
+  fi
   shot keyboard
   adb shell input text "See%syou%slat"
   sleep 3
