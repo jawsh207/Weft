@@ -119,6 +119,9 @@ IME="$PKG/.ime.WeftKeyboardService"
 
 adb install "$APK" || { echo "::error::Couldn't install the APK."; exit 1; }
 grant_all "$PKG"
+# The emulator reports a hardware keyboard, and then Android hides on-screen keyboards unless
+# "Show on-screen keyboard" is on, as it is on a phone.
+adb shell settings put secure show_ime_with_hard_keyboard 1
 # The emulator's own keyboard is turned off for the run, so Android can't fall back to it.
 adb shell pm disable-user --user 0 com.google.android.inputmethod.latin > /dev/null 2>&1 || true
 use_weft() {
@@ -126,9 +129,6 @@ use_weft() {
   adb shell ime set "$IME" > /dev/null
 }
 use_weft
-sleep 3
-echo "Keyboard after selecting Weft: $(adb shell settings get secure default_input_method)"
-adb shell dumpsys input_method | grep -E "mCurMethodId|mCurId|mMethodMap|InputMethodInfo\{" | head
 
 # Screen size in pixels and density, for finding keys by position.
 read -r W H < <(adb shell wm size | tail -1 | sed 's/.*: //; s/x/ /' | tr -d '\r')
@@ -159,9 +159,10 @@ sleep 5
 # Check that the keyboard on screen really is Weft's before taking any pictures of it; if not,
 # show why and stop.
 if open_field; then
-  if ! adb shell dumpsys input_method | grep -E "mCurMethodId|mCurId" | grep -q "$PKG"; then
+  if ! adb shell dumpsys input_method | grep -E "mCurId=" | grep -q "$PKG" ||
+     ! adb shell dumpsys input_method | grep -q "mInputShown=true\|isInputViewShown=true\|mIsInputViewShown=true"; then
     echo "::error title=Screenshots::Weft isn't the keyboard on screen."
-    adb shell dumpsys input_method | grep -E "mCurMethodId|mCurId|mEnabled" | head
+    adb shell dumpsys input_method | grep -E "mCurMethodId|mCurId|mEnabled|Shown" | head -20
     adb logcat -d -b crash | tail -60
     adb shell settings get secure default_input_method
     adb shell settings get secure enabled_input_methods
