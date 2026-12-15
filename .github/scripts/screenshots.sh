@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Store screenshots of Weft, run on an emulator by .github/workflows/screenshots.yml:
 #   bash .github/scripts/screenshots.sh path/to/app.apk
-# Turns Weft on as the keyboard (and the emulator's own keyboard off), types into the "Try it
+# Turns Weft on as the keyboard (and the emulator's other keyboards off), types into the "Try it
 # out" field in its settings, and saves the keyboard (suggestions, emoji, symbols, long-press
 # alternates) and the settings screens as PNGs in $RUNNER_TEMP/shots. The keyboard window isn't
 # in the accessibility dump, so its keys are tapped by position, worked out from the key sizes in
@@ -122,11 +122,14 @@ grant_all "$PKG"
 # The emulator reports a hardware keyboard, and then Android hides on-screen keyboards unless
 # "Show on-screen keyboard" is on, as it is on a phone.
 adb shell settings put secure show_ime_with_hard_keyboard 1
-# The emulator's own keyboard is turned off for the run, so Android can't fall back to it.
-adb shell pm disable-user --user 0 com.google.android.inputmethod.latin > /dev/null 2>&1 || true
+# Every other keyboard is turned off for the run (the emulator has Google's keyboard and voice
+# typing), so Android can't swap one in for Weft.
 use_weft() {
   adb shell ime enable "$IME" > /dev/null
   adb shell ime set "$IME" > /dev/null
+  for other in $(adb shell ime list -s | tr -d '\r' | grep -v "^$IME$"); do
+    adb shell ime disable "$other" > /dev/null
+  done
 }
 use_weft
 
@@ -142,12 +145,12 @@ row_y() { echo $(( BOTTOM_Y - (3 - $1) * ROW )); }  # rows 0 (top letters) to 3 
 key_x() { python3 -c "print(round($1 * $W))"; }      # a fraction of the width
 echo "Screen ${W}x${H} at $DENSITY dpi; bottom row at y=$BOTTOM_Y"
 
-# Starts over in the settings screen's "Try it out" field, with the keyboard up. Stopping the
-# app also stops the keyboard, which makes Android drop it as the current one: pick it again.
+# Starts over in the settings screen's "Try it out" field, with the keyboard up. The screen is
+# reopened rather than the app stopped: stopping the app would stop the keyboard too, and Android
+# then picks another one.
 open_field() {
-  adb shell am force-stop "$PKG"
-  use_weft
-  adb shell am start -W -n "$PKG/.settings.SettingsActivity" > /dev/null
+  adb shell input keyevent KEYCODE_BACK
+  adb shell am start -W --activity-clear-task -n "$PKG/.settings.SettingsActivity" > /dev/null
   sleep 4
   for i in 1 2 3; do find_node "Type here" > /dev/null && break; adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 300; sleep 1; done
   tap "Type here" && sleep 3
@@ -197,9 +200,8 @@ if open_field; then
   wait
 fi
 
-adb shell am force-stop "$PKG"
-use_weft
-adb shell am start -W -n "$PKG/.settings.SettingsActivity" > /dev/null
+adb shell input keyevent KEYCODE_BACK
+adb shell am start -W --activity-clear-task -n "$PKG/.settings.SettingsActivity" > /dev/null
 sleep 4
 if tap Typing; then
   sleep 3
