@@ -141,6 +141,10 @@ Scripts build them from open data, and the results are stored in the app:
 
 They run automatically on GitHub (`.github/workflows/`), which also runs the
 tests, builds the app and publishes releases.
+Releases reach Zapstore, the Nostr app store, through the **Zapstore publish**
+workflow, run by hand (`.github/zapstore/` holds the one file it adds to
+Zapstore's publishing tool); `zapstore.yaml` is the store listing. See the
+README's Zapstore section.
 
 ## How we know it works
 
