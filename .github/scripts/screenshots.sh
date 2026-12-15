@@ -88,6 +88,8 @@ tap() {
 
 # Saves the screen as the next numbered picture, named after what it shows.
 shot() {
+  demo_mode # again each time: once at the start doesn't always stick
+  sleep 1
   N=$((N + 1))
   local file
   file=$(printf '%s/%02d-%s.png' "$OUT" "$N" "$1")
@@ -141,10 +143,8 @@ open_field() {
   tap "Type here" && sleep 3
 }
 
-demo_mode
 adb shell am start -W -n "$PKG/.settings.SettingsActivity" > /dev/null
 sleep 5
-shot settings
 
 if open_field; then
   shot keyboard
