@@ -159,7 +159,7 @@ if open_field; then
   # The bottom row is ?123 (1.5), comma, emoji, space (4), period, enter (1.5); on the emoji and
   # symbol pages the first key goes back to the letters.
   adb shell input tap "$(key_x 0.30)" "$(row_y 3)"
-  sleep 3
+  sleep 8
   shot emoji
   adb shell input tap "$(key_x 0.075)" "$(row_y 3)"
   sleep 2
@@ -169,8 +169,8 @@ if open_field; then
   adb shell input tap "$(key_x 0.075)" "$(row_y 3)"
   sleep 2
   # Long-press "e" (third key of the top row) for its accented letters.
-  adb shell input swipe "$(key_x 0.25)" "$(row_y 0)" "$(key_x 0.25)" "$(row_y 0)" 1500 &
-  sleep 1
+  adb shell input swipe "$(key_x 0.25)" "$(row_y 0)" "$(key_x 0.25)" "$(row_y 0)" 4000 &
+  sleep 2
   shot alternates
   wait
 fi
