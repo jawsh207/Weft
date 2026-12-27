@@ -239,3 +239,6 @@ requires credit). None of it is share-alike. [NOTICE](NOTICE) lists every
 source; the app credits them in Settings › About.
 
 Copyright (C) 2026 jawsh207
+
+The app carries these texts too, in `app/src/main/assets/licenses/`. When `LICENSE` or `NOTICE`
+changes, copy it there as `LICENSE.txt` or `NOTICE.txt`.

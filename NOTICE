@@ -21,7 +21,8 @@ Settings > About.
 - Wikidata (names and places). CC0-1.0. https://www.wikidata.org
 - GeoNames (cities). CC BY 4.0. https://www.geonames.org
 - English Speller Database (ESDB, formerly SCOWL), regional spellings and
-  allow list. MIT-like; see tools/dictgen/sources/LICENSE-ESDB.txt.
+  allow list. MIT-like; see tools/dictgen/sources/LICENSE-ESDB.txt, which
+  also ships inside the app at assets/licenses/LICENSE-ESDB.txt.
   https://github.com/en-wl/wordlist
 - Hunspell en_US word list (fallback allow list, derived from SCOWL). MIT-like.
 
